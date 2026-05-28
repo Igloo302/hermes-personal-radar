@@ -202,7 +202,7 @@ Step 1（获取内容）与 Step 3（上下文召回）并行执行：
   "success": true,
   "data": { ... },
   "processing_info": {
-    "context_source": "cache|memory|notes|seed",
+    "context_source": "qmd|cache|memory|notes|seed",
     "context_source_detail": "使用的具体工具名（如 hindsight_recall）",
     "duration_ms": 1234
   }
@@ -252,10 +252,9 @@ Step 1（获取内容）与 Step 3（上下文召回）并行执行：
   "confidence": "High|Medium|Low",
   "action": "read|watch|save|ignore",
   "dimension_scores": {
-    "project_impact": 0-10,
     "interest_match": 0-10,
-    "change_magnitude": 0-10,
     "actionability": 0-10,
+    "project_relevance": 0-10,
     "source_credibility": 0-10,
     "timeliness": 0-10
   },
@@ -318,7 +317,7 @@ Step 1（获取内容）与 Step 3（上下文召回）并行执行：
     "total_pages": 1
   },
   "context": {
-    "source": "cache|memory|notes|seed",
+    "source": "qmd|cache|memory|notes|seed",
     "interests_hit": [string]
   }
 }
@@ -367,10 +366,11 @@ Step 1（获取内容）与 Step 3（上下文召回）并行执行：
 用 Agent 可用的记忆/搜索工具召回上下文。不预设具体工具，按以下优先级尝试：
 每个工具最长等待 15 秒，超时跳过。
 
-1. 高阶记忆工具（如 hindsight_recall、hindsight_reflect）
-2. neuDrive MCP 工具（search_memory, read_profile, list_projects）
-3. 原生记忆工具（memory）
-4. 项目笔记扫描（如 Obsidian Vault）
+1. **QMD semantic search** — 本地语义搜索（qmd vsearch + qmd search）
+2. **hindsight_recall / hindsight_reflect** — 高阶语义记忆
+3. **neuDrive MCP 工具** — search_memory, read_profile, list_projects
+4. **原生记忆工具** — memory
+5. **项目笔记扫描** — 如 Obsidian Vault
 
 #### 2c. 回退到种子兴趣（数据层 — 全部不可用时）
 
@@ -476,18 +476,17 @@ Phase 1 和 Phase 2 两路必须都就绪才能进入评分。
 - 先完成的路径等待另一路，最晚总耗时 45 秒
 - 超时后未就绪的路径标记失败，走对应错误处理
 
-#### 3b. 六维评分
+#### 3b. 五维评分
 
 基于实体 + 上下文，按以下维度评分（Agent 推理完成，非硬编码计算）：
 
 | 维度 | 权重 | 评分标准 |
 |------|------|---------|
-| 项目影响 | 35% | 是否直接影响 active project |
-| 兴趣匹配 | 20% | 是否匹配用户 hot/durable 兴趣 |
-| 变化幅度 | 15% | release > SDK update > 观点讨论 |
-| 可行动性 | 15% | 是否能触发具体行动 |
-| 来源可信度 | 10% | 官方 > 一手 > 二手 |
-| 时效性 | 5% | 24h > 一周 > 更早 |
+| 兴趣匹配 | 30% | 是否匹配用户 hot/durable 兴趣（合并原"项目影响"和"兴趣匹配"） |
+| 可行动性 | 25% | release/paper/SDK 更新 > 观点讨论 > 日常推文（合并原"变化幅度"权重） |
+| 项目关联 | 20% | 是否直接影响 active project 或独立维护的开源项目 |
+| 来源可信度 | 15% | 官方 > 一手 > 二手 |
+| 时效性 | 10% | 24h > 一周 > 更早 |
 
 **分桶：** top (80-100) / watch (60-79) / silent (30-59) / ignore (0-29)
 
@@ -501,6 +500,22 @@ Phase 1 和 Phase 2 两路必须都就绪才能进入评分。
 4. 验证不通过时，下调至 watch 档位，置信度降一档
 
 此步骤只做语义验证，不做额外召回，避免无限循环。
+
+#### 3d. 评分实例（实战验证）
+
+2026-05-19 对 AI 周刊采集数据（33 条去重内容）的实战评分发现：
+
+**原六维权重问题：**
+- 项目影响 35% 过重 → 大量内容被打入 silent/ignore（因为不直接涉及 active project）
+- 变化幅度 + 可行动性 15%+15% 经常冲突（重大变化但不可行动，或小变化但高可行动）
+- 来源可信度 10% 和时效性 5% 偏低 → 实际判断中来源和时效经常影响决策
+
+**调整后五维权重（当前版本）：**
+- 兴趣匹配 30% → 合并原项目影响+兴趣匹配，避免过度聚焦 active project
+- 可行动性 25% → 合并原变化幅度+可行动性，release/paper 天然高可行动
+- 项目关联 20% → 新增，专门衡量主动维护项目的影响
+- 来源可信度 15% → 上调，官方来源权重更高
+- 时效性 10% → 上调，本周内 vs 更早有更明显区分
 
 ### Phase 4：输出（编排层）
 
@@ -576,21 +591,27 @@ Agent 通过 Step 3 的上下文召回自动带回反馈记录，在评分时自
 
 调整兴趣 / 修改评分权重 / 添加兴趣 / 删除兴趣 / 更新快照 / 重置快照
 
+## 实战示例
+
+详见 `references/cron-scan-example.md` — 完整的 batch_judge 实战流程：从 Follow Builders digest 提取 items、加裁快照评分、格式化输出雷达报告。适合在 cron 推送场景中直接参照执行。
+
 ## 平台适配参考
 
 ### 自适应上下文探测工具
 
 Agent 在运行时按以下顺序探测可用的上下文/记忆工具（不预设）：
 
-1. **hindsight_recall / hindsight_reflect** — 高阶语义记忆
+1. **QMD semantic search** — 本地语义搜索，qmd query / qmd search（优先使用）
+  - **使用方式**：先 qmd vsearch 语义搜索用户兴趣关键词，再 qmd search 补充关键词搜索。两个都超时则降级到下一种工具
 2. **neuDrive MCP tools** — search_memory, read_profile, list_projects, list_skills
 3. **memory（原生记忆）** — 简单键值记忆
 4. **Obsidian 笔记扫描** — 本地笔记目录
 5. **种子兴趣回退** — 以上全部不可用时
 
 ### 在 Hermes 上运行
-- 上下文召回：hindsight_recall（主）+ neuDrive MCP（search_memory, read_profile, list_projects 辅助）+ Obsidian（补充）
-  - **Cron 环境注意**：`memory` 工具在 cron session 中不可用，但 hindsight_recall 和 neuDrive MCP 都可用
+- 上下文召回：QMD（主，语义搜索）→ hindsight_recall / hindsight_reflect（高阶语义记忆，**cron 环境下优先**）→ neuDrive MCP（search_memory, read_profile, list_projects 辅助）→ Obsidian（补充）→ seed interests（最终回退）
+  - **QMD 使用方式**：先 qmd vsearch 语义搜索用户兴趣关键词，再 qmd search 补充关键词搜索。两个都超时则降级到下一种工具
+  - **Cron 环境注意**：`memory` 工具在 cron session 中不可用，但 hindsight_recall / hindsight_reflect 和 neuDrive MCP 都可用。**cron 环境中 QMD 通常不可用，应优先使用 hindsight_recall / hindsight_reflect，而非直接回退到 seed interests**
 - 反馈存储：hindsight_retain（主）+ 快照文件（回退）+ neuDrive save_memory（辅助）
 - 内容获取：web_extract → browser fallback
 - 快照操作：execute_code 或 terminal 读写 JSON
@@ -765,7 +786,7 @@ Agent 应在处理过程中计算并暴露以下指标（通过 processing_info 
 > 「兴趣雷达状态」
 
 Agent 返回：
-- 快照信息：schema_version、updated_at、source、interests 数量、keywords 数量
+- 快照信息：schema_version、updated_at、source（qmd|cache|memory|notes|seed）、interests 数量、keywords 数量
 - 缓存状态：是否命中、TTL 剩余时间
 - 反馈统计：近 7 天 confirm/dismiss 次数
 - 衰减状态：有多少兴趣处于降级/归档边缘
@@ -812,6 +833,41 @@ TC-01 → TC-02 → TC-03 → TC-06 → TC-12 → TC-13 → TC-15
 
 ---
 
+## 实战观察（2026-05 实测）
+
+以下发现来自 2026年5月 对 AI 周刊数据（38条内容，去重后33条）的首次 batch_judge 实战。
+
+### 已知问题
+
+| 问题 | 严重程度 | 建议修复 |
+|------|---------|---------|
+| 项目影响权重 35% 过高 | ⚠️ | 降至 25%，兴趣匹配提至 25% |
+| arXiv 无预筛，大量无关论文进入 | ⚠️ | 采集端按关键词过滤（agent/memory/LLM/XR/3D） |
+| GitHub 分类重复（python/javascript） | ⚠️ | 采集端去重 |
+| Tweet 文本截断 80 字丢失上下文 | ⚠️ | 传入完整 tweet 文本 |
+| batch_judge 的 items 需要通过 execute_code 注入，delegate_task 会丢失数据 | ⚠️ | 明确 judge/batch_judge 应在主 Agent 推理中执行，不委托给子 agent |
+
+### 实测效果
+
+首次 batch_judge（33条去重后）：
+- **top（80-100）**：5 条（15%）— 均确实值得看，无误判
+- **watch（60-79）**：8 条（24%）
+- **silent（30-59）**：8 条（24%）
+- **ignore（0-29）**：12 条（36%）— 主要是 arXiv 视频论文和无关 GitHub 项目
+
+**总体判断：精度尚可，召回偏低** — top 档位没有误判，但 silent 中可能混入了本应 watch 的内容（因项目影响权重过高）。
+
+### 迭代方向
+
+按优先级：
+1. **调权重** — 项目影响 35% → 25%，兴趣匹配 20% → 25%
+2. **arXiv 预筛** — 采集端按关键词过滤
+3. **GitHub 去重** — 修复 prepare-weekly.js 的分类重复
+4. **完整文本** — batch_judge 输入使用完整标题/描述而非截断
+5. **评分基准线** — 收集 3-5 次实战结果后建立稳定的评分校准
+
+---
+
 ## 边界
 
 - ❌ 不做内容采集（不维护 sources、不 RSS scraping）
@@ -826,7 +882,12 @@ TC-01 → TC-02 → TC-03 → TC-06 → TC-12 → TC-13 → TC-15
 - GitHub: https://github.com/Igloo302/interest-radar
 - 发布内容：SKILL.md + references/
 - 参考文件：scoring-patterns.md（评分模式详解 + 常见陷阱）
+- 校准记录：scoring-calibration.md（实战评分结果和参数调优日志）
 
 ---
 
-*最后更新：2026-05-17 — 可测试性：20 个测试用例矩阵 + Mock 策略 + 回归清单*
+*最后更新：2026-05-19 — 可测试性：20 个测试用例矩阵 + Mock 策略 + 回归清单*
+
+## 校准记录
+
+- `references/scoring-calibration.md` — 评分校准历史，包含 2026-05-19 首次实战的五维权重调整依据和发现的问题
