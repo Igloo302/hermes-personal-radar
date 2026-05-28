@@ -1,0 +1,17 @@
+[
+  {
+    "id": 1,
+    "prompt": "帮我看看这篇文章跟我相关吗？https://venturebeat.com/ai/meta-just-released-lama-4-a-new-open-source-ai-model-that-can-process-images-and-text",
+    "expected": "返回相关性评分 + why_it_matters，关联到用户的 HomeLab 推理、AI Agents 兴趣、Ollama/llama.cpp 项目"
+  },
+  {
+    "id": 2,
+    "prompt": "把兴趣雷达加到 AI Weekly 的推送里",
+    "expected": "找到 AI Weekly cron job，注入雷达扫描段落到 prompt 末尾，确认注入完成"
+  },
+  {
+    "id": 3,
+    "prompt": "帮我扫描一下最近有什么值得关注的",
+    "expected": "从最近的推送/消息中批量执行 batch_judge，按分数排序输出精选清单（top + watch 档位）"
+  }
+]

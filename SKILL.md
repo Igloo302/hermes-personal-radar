@@ -60,7 +60,7 @@ Agent 自动生成初始兴趣快照（写入 `~/.hermes/cache/interest-snapshot
 
 生成方式：按以下优先级探测可用的上下文工具（详见后文「自适应上下文召回」章节）：
 1. 快照缓存文件（首次不存在，跳过）
-2. 记忆系统召回（如 hindsight_recall、neuDrive search_memory）
+2. 记忆系统召回（如 hindsight_recall）
 3. 项目笔记扫描（如 Obsidian Vault）
 4. 回退到种子兴趣（内置默认兴趣列表）
 
@@ -368,9 +368,8 @@ Step 1（获取内容）与 Step 3（上下文召回）并行执行：
 
 1. **QMD semantic search** — 本地语义搜索（qmd vsearch + qmd search）
 2. **hindsight_recall / hindsight_reflect** — 高阶语义记忆
-3. **neuDrive MCP 工具** — search_memory, read_profile, list_projects
-4. **原生记忆工具** — memory
-5. **项目笔记扫描** — 如 Obsidian Vault
+3. **memory（原生记忆）** — 简单键值记忆
+4. **项目笔记扫描（如 Obsidian Vault）**
 
 #### 2c. 回退到种子兴趣（数据层 — 全部不可用时）
 
@@ -603,16 +602,15 @@ Agent 在运行时按以下顺序探测可用的上下文/记忆工具（不预�
 
 1. **QMD semantic search** — 本地语义搜索，qmd query / qmd search（优先使用）
   - **使用方式**：先 qmd vsearch 语义搜索用户兴趣关键词，再 qmd search 补充关键词搜索。两个都超时则降级到下一种工具
-2. **neuDrive MCP tools** — search_memory, read_profile, list_projects, list_skills
-3. **memory（原生记忆）** — 简单键值记忆
-4. **Obsidian 笔记扫描** — 本地笔记目录
-5. **种子兴趣回退** — 以上全部不可用时
+2. **memory（原生记忆）** — 简单键值记忆
+3. **Obsidian 笔记扫描** — 本地笔记目录
+4. **种子兴趣回退** — 以上全部不可用时
 
 ### 在 Hermes 上运行
-- 上下文召回：QMD（主，语义搜索）→ hindsight_recall / hindsight_reflect（高阶语义记忆，**cron 环境下优先**）→ neuDrive MCP（search_memory, read_profile, list_projects 辅助）→ Obsidian（补充）→ seed interests（最终回退）
+- 上下文召回：QMD（主，语义搜索）→ hindsight_recall / hindsight_reflect（高阶语义记忆，**cron 环境下优先**）→ memory（原生记忆）→ Obsidian（补充）→ seed interests（最终回退）
   - **QMD 使用方式**：先 qmd vsearch 语义搜索用户兴趣关键词，再 qmd search 补充关键词搜索。两个都超时则降级到下一种工具
-  - **Cron 环境注意**：`memory` 工具在 cron session 中不可用，但 hindsight_recall / hindsight_reflect 和 neuDrive MCP 都可用。**cron 环境中 QMD 通常不可用，应优先使用 hindsight_recall / hindsight_reflect，而非直接回退到 seed interests**
-- 反馈存储：hindsight_retain（主）+ 快照文件（回退）+ neuDrive save_memory（辅助）
+  - **Cron 环境注意**：`memory` 工具在 cron session 中不可用，但 hindsight_recall / hindsight_reflect 可用。**cron 环境中 QMD 通常不可用，应优先使用 hindsight_recall / hindsight_reflect，而非直接回退到 seed interests**
+- 反馈存储：hindsight_retain（主）+ 快照文件（回退）
 - 内容获取：web_extract → browser fallback
 - 快照操作：execute_code 或 terminal 读写 JSON
 

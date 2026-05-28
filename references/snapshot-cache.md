@@ -20,10 +20,9 @@ Agent 直接用文件读写工具操作 JSON，不需要 Python 脚本。
 ### Cron 环境行为
 
 在 Hermes cron session 中运行时：
-- `memory` 工具不可用，但 `hindsight_recall` 和 `neuDrive MCP`（search_memory, read_profile）都可用
-- 快照过期时，优先尝试 hindsight_recall（查询 recent interests/projects/activities）+ neuDrive read_profile
-- neuDrive list_projects 也可用，能补充 active projects 列表
-- 如果实时召回成功但 neuDrive 不可用（跨平台场景），直接退回到种子兴趣并标记 Low 置信度
+- `memory` 工具不可用，但 `hindsight_recall` 可用
+- 快照过期时，优先尝试 hindsight_recall（查询 recent interests/projects/activities）
+- 如果实时召回成功但 hindsight_recall 不可用（跨平台场景），直接退回到种子兴趣并标记 Low 置信度
 
 ## 首次初始化
 没有快照时，直接用种子兴趣生成一份写入。标记 `source: seed`，置信度 Low。
