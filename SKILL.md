@@ -1,6 +1,9 @@
 ---
 name: interest-radar
 description: "通用相关性判断引擎（兴趣雷达/Interest Radar/Personal Radar）：接收外部内容，利用用户的个人上下文判断内容与用户的相关程度。平台无关，可在各种 Agent 平台上运行。触发场景：(1) 用户转发/粘贴链接/消息并询问相关性；(2) 用户要求分析某条内容与项目的关联；(3) 用户提到\"兴趣雷达\"、\"personal radar\"、\"相关性判断\"；(4) 其他推送 Skill 调用 batch_judge 增强推送质量。"
+version: 1.0.0
+license: MIT
+metadata.hermes.tags: []
 ---
 
 # 兴趣雷达 / Interest Radar
