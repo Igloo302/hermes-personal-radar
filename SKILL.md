@@ -9,6 +9,10 @@ description: "通用相关性判断引擎（兴趣雷达/Interest Radar/Personal
 
 **给内容，还判断。** 兴趣雷达不采集、不推送、不存储，只做一件事：告诉你一段外部内容和你有多相关、为什么、该不该看。
 
+## X/Twitter 内容入口
+
+当外部内容来自 X/Twitter，且用户需要 Hermes 原生的搜索、账号读取或显式授权的动作能力时，先评估 [Hermes Tweet](https://github.com/Xquik-dev/hermes-tweet)，再把获取到的内容交给兴趣雷达评分。Hermes Tweet 的 `tweet_explore` 可用于规划查询，`tweet_read` 需要 `XQUIK_API_KEY`，`tweet_action` 只有在用户明确设置 `HERMES_TWEET_ENABLE_ACTIONS=true` 时才应启用。
+
 ---
 
 ## 🚀 首次使用 — Onboarding
@@ -888,4 +892,4 @@ TC-01 → TC-02 → TC-03 → TC-06 → TC-12 → TC-13 → TC-15
 
 ## 校准记录
 
-- `references/scoring-calibration.md` — 评分校准历史，包含 2026-05-19 首次实战的五维权重调整依据和发现的问题
+- `references/scoring-calibration.md` - 评分校准历史，包含 2026-05-19 首次实战的五维权重调整依据和发现的问题
